@@ -28,12 +28,12 @@ Create and activate a virtual environment in the script's directory:
 *   **macOS / Linux:**
     ```bash
     python3 -m venv .venv
-    source venv/bin/activate
+    source .venv/bin/activate
     ```
 *   **Windows (Command Prompt):**
     ```cmd
     python -m venv .venv
-    venv\Scripts\activate
+    .venv\Scripts\activate
     ```
 
 ### 2. Install Required Libraries
@@ -69,7 +69,7 @@ python bad-parsing-identifier.py <region> <env_name> <token_file> [options]
 | Argument / Option | Required? | Description |
 | :--- | :---: | :--- |
 | `region` | **Yes** | The cloud region where your Exabeam instance resides (e.g., `us-west`, `us-east`, `ca`, `sg`, `jp`, `eu`, `au`, `ch`, `sa`, `uk`). |
-| `env_name` | **Yes** | Your unique Exabeam tenant / environment prefix. This is the part that preceeds exabeam.cloud (e.g., `mycompany.exabeam.cloud`) |
+| `env_name` | **Yes** | Your unique Exabeam tenant / environment prefix. This is the part that precedes exabeam.cloud (e.g., `mycompany.exabeam.cloud`) |
 | `token_file` | **Yes** | Path to the `.env` file containing API credentials. |
 | `--prefix` | No | Prepend a filter query to all executed searches (e.g., `'vendor=="Palo Alto Networks"'`). |
 | `--threads` | No | Define the number of concurrent search worker threads. Defaults to `10`. |
@@ -86,7 +86,14 @@ python bad-parsing-identifier.py us-west mycompany-prod credentials.env
 python bad-parsing-identifier.py us-east mycompany-prod credentials.env --prefix 'vendor=="Fortinet"' --threads 15
 ```
 
+**The same run in Windows Command Prompt** (cmd does not support single quotes):
+```cmd
+python bad-parsing-identifier.py us-east mycompany-prod credentials.env --prefix "vendor==\"Fortinet\"" --threads 15
+```
+
 ## Output
+
+If a search fails (for example, HTTP 403 or 429), the script prints the error and a warning at the end that the results are incomplete.
 
 Upon completion, the tool provides two forms of output:
 

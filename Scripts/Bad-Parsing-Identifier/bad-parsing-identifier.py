@@ -24,7 +24,7 @@ def get_config_from_args():
     )
     parser.add_argument(
         "--prefix",
-        help="An optional search prefix to prepend to all queries (e.g., 'vendor==\"My Vendor\" AND ').",
+        help="An optional search prefix to prepend to all queries (e.g., 'vendor==\"My Vendor\"').",
         default="",
         nargs="?",
     )
@@ -37,7 +37,7 @@ def get_config_from_args():
     args = parser.parse_args()
 
     if args.prefix:
-        full_prefix = args.prefix + " AND "
+        full_prefix = f"({args.prefix}) AND "
     else:
         full_prefix = ""
 
@@ -102,7 +102,7 @@ def _get_region_url_specifier(region):
 
 def _execute_search(session, search_query, config, start_time, end_time):
     """Executes a single search query and reports if bad parsing is found."""
-    full_query = config["prefix"] + search_query
+    full_query = config["prefix"] + f"({search_query})"
     payload = {
         "fields": ["time"],
         "limit": 100,
@@ -119,12 +119,12 @@ def _execute_search(session, search_query, config, start_time, end_time):
     )
 
     if response.status_code != 200:
-        print(
-            f"{Fore.RED}Something went wrong with the search: {response.text} --- Search: {full_query}"
+        # Raise so that run_searches counts this search as failed, not as "no match".
+        raise RuntimeError(
+            f"HTTP {response.status_code}: {response.text} --- Search: {full_query}"
         )
-        return
 
-    if json.loads(response.text).get("totalRows") > 0:
+    if json.loads(response.text).get("totalRows", 0) > 0:
         print(
             f"{Fore.LIGHTYELLOW_EX}{Style.BRIGHT}[!] Bad parsing identified for search {full_query}"
         )
@@ -171,6 +171,7 @@ def run_searches(config, token):
     ]
 
     bad_parsing_findings = []
+    failed_searches = []
 
     headers = {
         "accept": "application/json",
@@ -198,8 +199,9 @@ def run_searches(config, token):
                     if result:
                         bad_parsing_findings.append(result)
                 except Exception as exc:
-                    print(f"{Fore.RED}{search} generated an exception: {exc}")
-    return bad_parsing_findings
+                    print(f"{Fore.RED}Search failed: {search} --- {exc}")
+                    failed_searches.append(search)
+    return bad_parsing_findings, failed_searches, len(searches)
 
 
 def main():
@@ -207,7 +209,7 @@ def main():
     init(autoreset=True)
     config = get_config_from_args()
     token = get_bearer_token(config)
-    bad_parsing_findings = run_searches(config, token)
+    bad_parsing_findings, failed_searches, total_searches = run_searches(config, token)
     if bad_parsing_findings:
         fieldnames = bad_parsing_findings[0].keys()
         with open("output.csv", "w", newline="") as output_file:
@@ -215,8 +217,14 @@ def main():
             csvwriter.writeheader()
             csvwriter.writerows(bad_parsing_findings)
         print(f"{Fore.GREEN}Findings saved to output.csv")
-    else:
+    elif not failed_searches:
         print(f"{Fore.GREEN}No bad parsing findings were identified.")
+
+    if failed_searches:
+        print(
+            f"{Fore.RED}{Style.BRIGHT}Warning: {len(failed_searches)} of {total_searches} searches failed. "
+            "The results are incomplete. Check the errors above, then run the script again."
+        )
 
     print(
         f"{Fore.CYAN}Searches complete. Please also ensure to check the following for low count parsers - this may indicate misparsing."
